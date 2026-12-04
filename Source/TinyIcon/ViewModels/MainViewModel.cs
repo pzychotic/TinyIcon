@@ -93,7 +93,11 @@ public partial class MainViewModel : ObservableObject
         ImportImageFrom(path);
     }
 
-    private void LoadIcon(string path)
+    /// <summary>
+    /// Replaces the sub-images with the entries of the icon at <paramref name="path"/>, e.g. one passed
+    /// on the command line. Errors are reported through the dialog service and leave the slots untouched.
+    /// </summary>
+    public void LoadIcon(string path)
     {
         IReadOnlyList<IconImage> images;
         try

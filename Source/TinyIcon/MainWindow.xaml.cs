@@ -14,15 +14,29 @@ public partial class MainWindow : Window
 {
     private readonly ISettingsService _settingsService;
     private readonly AppSettings _settings;
+    private readonly MainViewModel _viewModel;
+    private readonly string? _startupFile;
 
-    public MainWindow(ISettingsService settingsService, AppSettings settings)
+    public MainWindow(ISettingsService settingsService, AppSettings settings, IReadOnlyList<string>? startupArgs = null)
     {
+        // An icon is a single document; further arguments are ignored.
+        _startupFile = startupArgs?.Count > 0 ? startupArgs[0] : null;
         _settingsService = settingsService;
         _settings = settings;
 
         InitializeComponent();
-        DataContext = new MainViewModel(new WpfDialogService(this, settings));
+        _viewModel = new MainViewModel(new WpfDialogService(this, settings));
+        DataContext = _viewModel;
         RestorePlacement(settings);
+        Loaded += OnLoaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+        // Loaded rather than the constructor, so load errors are shown with the window as their owner.
+        if (_startupFile != null)
+            _viewModel.LoadIcon(_startupFile);
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
