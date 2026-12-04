@@ -406,6 +406,51 @@ public class MainViewModelTests
         }
     }
 
+    [Test]
+    public void LoadIcon_OnAFreshWindow_FillsTheSlotsFromTheFile()
+    {
+        // The command-line path: no icon exists yet and no dialog is involved.
+        string path = WriteTempIcon();
+        var dialogs = new FakeDialogService();
+        var vm = Create(dialogs);
+
+        try
+        {
+            vm.LoadIcon(path);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(dialogs.OpenIconCalls, Is.EqualTo(0));
+                Assert.That(dialogs.Errors, Is.Empty);
+                Assert.That(vm.SubImages.Select(s => (s.Width, s.Height, s.Bpp)),
+                    Is.EqualTo([(16, 16, 24), (32, 32, 32)]));
+                Assert.That(vm.SelectedSubImage, Is.SameAs(vm.SubImages[0]));
+                Assert.That(vm.SaveIconCommand.CanExecute(null), Is.True);
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void LoadIcon_WhenTheFileDoesNotExist_ReportsAnErrorAndLeavesNoSlots()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"tinyicon-test-{Guid.NewGuid():N}.ico");
+        var dialogs = new FakeDialogService();
+        var vm = Create(dialogs);
+
+        vm.LoadIcon(path);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialogs.Errors, Has.Count.EqualTo(1));
+            Assert.That(dialogs.Errors[0], Does.StartWith("Could not open icon:"));
+            Assert.That(vm.SubImages, Is.Empty);
+        });
+    }
+
     // --- Drop ---------------------------------------------------------------
 
     [Test]

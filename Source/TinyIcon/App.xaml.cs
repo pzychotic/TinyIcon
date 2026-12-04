@@ -28,7 +28,8 @@ public partial class App : Application
         var settingsService = new JsonSettingsService();
         var settings = settingsService.Load() ?? new AppSettings();
 
-        var window = new MainWindow(settingsService, settings);
+        // Command line: TinyIcon.exe [icon]
+        var window = new MainWindow(settingsService, settings, e.Args);
         window.Show();
     }
 }
