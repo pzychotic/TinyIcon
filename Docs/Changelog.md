@@ -7,6 +7,24 @@ title: Changelog
 
 All notable changes to TinyIcon are documented in this file.
 
+## v1.1.1 - 2026-12-05
+
+### User-Visible Changes
+
+- Added opening an icon passed on the command line
+- Changed New Icon dialog to hide the legacy 1, 4, 8 and 16-bit color depths behind a toggle
+- Updated README
+
+### Internal Changes
+
+- Removed `RuntimeIdentifier` from project files, it is set at publish time
+
+### Dependency Updates
+
+- Bumped Microsoft.NET.Test.Sdk from 18.10.1 to 18.12.0
+- Bumped NUnit from 4.6.1 to 5.0.0
+- Bumped NUnit3TestAdapter from 6.3.0 to 6.4.0
+
 ## v1.1.0 - 2026-09-26
 
 ### User-Visible Changes
