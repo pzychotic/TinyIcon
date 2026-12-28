@@ -20,6 +20,7 @@ See the [Changelog](Docs/Changelog.md) for release notes.
 - Add sub-images to an icon (Edit menu, right-click the left panel, or Ins): new entries are scaled from the largest existing one
 - Delete sub-images (Edit menu, right-click a preview, or Del)
 - Import a source image (`.png`, `.bmp`, `.jpg`, `.gif`, `.tiff`) that gets downscaled into every sub-image
+- Import an image into a single sub-image, pixel-perfect when the size matches
 - Drop a file on the window: an `.ico` is opened, any other image is imported
 - Open an icon from the command line: `TinyIcon.exe [icon]`
 - Non-square sources are fitted and centered with transparent padding, so the aspect ratio is kept
@@ -35,7 +36,8 @@ See the [Changelog](Docs/Changelog.md) for release notes.
 2. **Import an image:** *File ▸ Import Image…* scales your source image into every sub-image. You can also drop a file on the window.
 3. **Check the result:** select a preview in the left panel to see it in the detail view on the right. Zoom with the mouse wheel and pan by dragging with the right mouse button.
 4. **Adjust the sub-images:** add or delete entries from the *Edit* menu, the right-click menu in the left panel, or the keyboard.
-5. **Save:** *File ▸ Save Icon…* writes the `.ico`.
+5. **Replace single sub-images:** *Edit ▸ Import into Sub-Image…* imports an image into the selected sub-image only, and so does dropping a file on its preview. You are asked before an image of a different size is scaled. *Import Image…* overwrites every sub-image, so use it first.
+6. **Save:** *File ▸ Save Icon…* writes the `.ico`. If some sub-images are still empty, you are asked whether to save without them.
 
 ### Keyboard Shortcuts
 
@@ -44,6 +46,7 @@ See the [Changelog](Docs/Changelog.md) for release notes.
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Create a new icon and choose its sub-images |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open an existing `.ico` file |
 | <kbd>Ctrl</kbd>+<kbd>I</kbd> | Import a source image into all sub-images |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> | Import an image into the selected sub-image |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the icon |
 | <kbd>Ins</kbd> | Add sub-images to the current icon |
 | <kbd>Del</kbd> | Delete the selected sub-image |

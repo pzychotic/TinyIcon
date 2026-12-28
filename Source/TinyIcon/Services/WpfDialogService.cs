@@ -59,11 +59,11 @@ public sealed class WpfDialogService(Window owner, AppSettings settings) : IDial
         return [.. legacy];
     }
 
-    public string? OpenImageFile()
+    public string? OpenImageFile(string? target = null)
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Import Image",
+            Title = target is null ? "Import Image" : $"Import into {target}",
             Filter = "Image files|*.png;*.bmp;*.jpg;*.jpeg;*.gif;*.tif;*.tiff|All files|*.*",
         };
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
@@ -92,6 +92,9 @@ public sealed class WpfDialogService(Window owner, AppSettings settings) : IDial
         };
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
+
+    public bool Confirm(string message) =>
+        MessageBox.Show(owner, message, "TinyIcon", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 
     public void ShowError(string message) =>
         MessageBox.Show(owner, message, "TinyIcon", MessageBoxButton.OK, MessageBoxImage.Error);

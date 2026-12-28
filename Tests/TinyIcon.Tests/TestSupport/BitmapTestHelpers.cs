@@ -91,4 +91,60 @@ internal static class BitmapTestHelpers
         encoder.Save(stream);
         return path;
     }
+
+    /// <summary>
+    /// Writes straight BGRA <paramref name="pixels"/> to a temp PNG and returns its path. With
+    /// <paramref name="withGamma"/>, a gAMA chunk (gamma 1.0) asks decoders to color-correct the image.
+    /// </summary>
+    public static string WriteTempPng(byte[] pixels, int width, int height, double dpi, bool withGamma)
+    {
+        var bitmap = BitmapSource.Create(width, height, dpi, dpi, PixelFormats.Bgra32, null, pixels, width * 4);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        var png = StripColorChunks(stream.ToArray());
+
+        if (withGamma)
+        {
+            const int afterHeader = 8 + 25; // signature + IHDR
+            byte[] typeAndData = [.. "gAMA"u8, 0x00, 0x01, 0x86, 0xA0]; // 100000 = gamma 1.0
+            byte[] chunk = [0, 0, 0, 4, .. typeAndData, .. Crc32BigEndian(typeAndData)];
+            png = [.. png[..afterHeader], .. chunk, .. png[afterHeader..]];
+        }
+
+        string path = Path.Combine(Path.GetTempPath(), $"tinyicon-test-{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(path, png);
+        return path;
+    }
+
+    /// <summary>Drops the sRGB/gAMA chunks the WPF encoder adds, so they can't override ours.</summary>
+    private static byte[] StripColorChunks(byte[] png)
+    {
+        List<byte> result = [.. png[..8]];
+        for (int pos = 8; pos < png.Length;)
+        {
+            int length = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(pos)) + 12;
+            string type = System.Text.Encoding.ASCII.GetString(png, pos + 4, 4);
+            if (type is not ("sRGB" or "gAMA" or "cHRM"))
+                result.AddRange(png[pos..(pos + length)]);
+            pos += length;
+        }
+
+        return [.. result];
+    }
+
+    private static byte[] Crc32BigEndian(byte[] data)
+    {
+        uint crc = 0xFFFFFFFF;
+        foreach (byte b in data)
+        {
+            crc ^= b;
+            for (int i = 0; i < 8; i++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+        }
+
+        crc = ~crc;
+        return [(byte)(crc >> 24), (byte)(crc >> 16), (byte)(crc >> 8), (byte)crc];
+    }
 }

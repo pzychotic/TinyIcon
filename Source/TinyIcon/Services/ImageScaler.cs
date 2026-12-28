@@ -27,9 +27,14 @@ public static class ImageScaler
     /// Scales <paramref name="source"/> to fit a <paramref name="width"/>×<paramref name="height"/> box,
     /// preserving aspect ratio and centering the result with transparent padding. Icons read from a file
     /// may have non-square sub-images, so the target box is not assumed to be square.
+    /// A source that already has the target size keeps its exact pixels.
     /// </summary>
     public static BitmapSource ScaleToBox(BitmapSource source, int width, int height)
     {
+        // Rendering would round semi-transparent colors through premultiplied alpha, so skip it.
+        if (source.PixelWidth == width && source.PixelHeight == height)
+            return FromBgra(CopyBgra(source), width, height);
+
         double scale = Math.Min((double)width / source.PixelWidth, (double)height / source.PixelHeight);
         double w = Math.Round(source.PixelWidth * scale);
         double h = Math.Round(source.PixelHeight * scale);

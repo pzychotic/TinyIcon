@@ -23,6 +23,9 @@ public partial class SubImageViewModel(int width, int height, int bpp) : Observa
     [NotifyPropertyChangedFor(nameof(Label))]
     public partial IconImageFormat Format { get; set; } = IconImageFormats.DefaultFor(width, height, bpp);
 
+    /// <summary>Identifies the sub-image in dialogs, e.g. "32×32 · 32-bit".</summary>
+    public string Name => $"{Width}×{Height} · {Bpp}-bit";
+
     /// <summary>Caption shown under the preview, e.g. "32×32 · 32-bit BMP".</summary>
-    public string Label => $"{Width}×{Height} · {Bpp}-bit {(Format == IconImageFormat.Png ? "PNG" : "BMP")}";
+    public string Label => $"{Name} {(Format == IconImageFormat.Png ? "PNG" : "BMP")}";
 }

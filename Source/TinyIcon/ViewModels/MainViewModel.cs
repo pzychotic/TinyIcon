@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows.Media.Imaging;
 using TinyIcon.Models;
 using TinyIcon.Services;
@@ -23,6 +22,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(DeleteSubImageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportIntoSubImageCommand))]
     public partial SubImageViewModel? SelectedSubImage { get; set; }
 
     [ObservableProperty]
@@ -59,18 +59,25 @@ public partial class MainViewModel : ObservableObject
         LoadIcon(path);
     }
 
-    /// <summary>Handles files dropped on the window: an .ico replaces the icon, anything else is imported.</summary>
+    /// <summary>
+    /// Handles dropped files: an .ico replaces the icon, anything else is imported — into the sub-image it was
+    /// dropped on, or into all of them when dropped elsewhere.
+    /// </summary>
     [RelayCommand]
-    private void Drop(string[]? files)
+    private void Drop(FileDrop? drop)
     {
-        // Only the first file is used; an icon is a single document.
-        var path = files?.FirstOrDefault();
-        if (path is null)
+        if (drop?.Path is not { } path)
             return;
 
-        if (string.Equals(Path.GetExtension(path), ".ico", StringComparison.OrdinalIgnoreCase))
+        if (drop.IsIcon)
         {
             LoadIcon(path);
+            return;
+        }
+
+        if (drop.Target is SubImageViewModel slot)
+        {
+            ImportImageInto(slot, path);
             return;
         }
 
@@ -91,6 +98,33 @@ public partial class MainViewModel : ObservableObject
             return;
 
         ImportImageFrom(path);
+    }
+
+    private bool CanImportIntoSubImage(SubImageViewModel? item) => (item ?? SelectedSubImage) is not null;
+
+    /// <summary>
+    /// Imports an image into <paramref name="item"/> (the right-clicked preview) only, or into the selected
+    /// sub-image when null.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanImportIntoSubImage))]
+    private void ImportIntoSubImage(SubImageViewModel? item)
+    {
+        var slot = item ?? SelectedSubImage;
+        if (slot is null)
+            return;
+
+        var path = _dialogs.OpenImageFile(slot.Name);
+        if (path is null)
+            return;
+
+        // Reachable through the dialog's "All files" filter.
+        if (FileDrop.IsIconFile(path))
+        {
+            _dialogs.ShowError("An icon file cannot be imported into a sub-image. Choose an image file instead.");
+            return;
+        }
+
+        ImportImageInto(slot, path);
     }
 
     /// <summary>
@@ -148,9 +182,39 @@ public partial class MainViewModel : ObservableObject
         SaveIconCommand.NotifyCanExecuteChanged();
     }
 
+    private void ImportImageInto(SubImageViewModel slot, string path)
+    {
+        try
+        {
+            var source = ImageScaler.Load(path);
+
+            // Scaling blurs art drawn for one exact size, so it must not happen unnoticed.
+            if ((source.PixelWidth, source.PixelHeight) != (slot.Width, slot.Height) &&
+                !_dialogs.Confirm(
+                    $"The image is {source.PixelWidth}×{source.PixelHeight}, but the sub-image is " +
+                    $"{slot.Width}×{slot.Height}.\n\nScale the image to fit?"))
+                return;
+
+            slot.Bitmap = ImageScaler.ScaleToBox(source, slot.Width, slot.Height, slot.Bpp);
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError($"Could not import image:\n{ex.Message}");
+            return;
+        }
+
+        SelectedSubImage = slot;
+        SaveIconCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void SaveIcon()
     {
+        var empty = SubImages.Where(s => !s.HasImage).Select(s => s.Name).ToList();
+        if (empty.Count > 0 &&
+            !_dialogs.Confirm($"These sub-images are empty:\n\n{string.Join("\n", empty)}\n\nSave the icon without them?"))
+            return;
+
         var path = _dialogs.SaveIconFile();
         if (path is null)
             return;

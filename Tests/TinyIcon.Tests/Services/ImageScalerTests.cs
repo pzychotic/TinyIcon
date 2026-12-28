@@ -65,6 +65,46 @@ public class ImageScalerTests
         Assert.That(corner[3], Is.Zero, "top-left corner should be transparent padding");
     }
 
+    /// <summary>Every pixel differs and most are semi-transparent, so any premultiplied round trip shows.</summary>
+    private static byte[] SemiTransparentPixels(int size)
+    {
+        var pixels = new byte[size * size * 4];
+        for (int p = 0; p < size * size; p++)
+        {
+            pixels[p * 4] = (byte)(p * 7);
+            pixels[p * 4 + 1] = (byte)(p * 13);
+            pixels[p * 4 + 2] = (byte)(p * 29);
+            pixels[p * 4 + 3] = (byte)p;
+        }
+
+        return pixels;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ScaleTo_WhenTheFileAlreadyHasTheTargetSize_KeepsItsExactPixels(bool withGamma)
+    {
+        var pixels = SemiTransparentPixels(16);
+        string path = BitmapTestHelpers.WriteTempPng(pixels, 16, 16, dpi: 72, withGamma);
+
+        try
+        {
+            var result = ImageScaler.ScaleTo(ImageScaler.Load(path), 16, bpp: 32);
+
+            var actual = new byte[pixels.Length];
+            result.CopyPixels(actual, 16 * 4, 0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.EqualTo(pixels));
+                Assert.That(result.DpiX, Is.EqualTo(96), "previews are shown at native resolution");
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Test]
     public void ApplyBinaryTransparency_ZeroesPixelsBelowThreshold()
     {

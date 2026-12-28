@@ -7,6 +7,15 @@ title: Changelog
 
 All notable changes to TinyIcon are documented in this file.
 
+## Unreleased
+
+### User-Visible Changes
+
+- Added command to import an image into a single sub-image
+- Added a prompt before saving an icon with empty sub-images
+- Changed dropping an image on a preview to import it into that sub-image only
+- Changed importing to keep the exact pixels of images that already have the size of a sub-image
+
 ## v1.1.1 - 2026-12-05
 
 ### User-Visible Changes
