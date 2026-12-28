@@ -61,9 +61,13 @@ internal sealed class FakeDialogService : IDialogService
         return OpenIconResult;
     }
 
-    public string? SaveIconFile()
+    /// <summary>The filename suggested by the last <see cref="SaveIconFile"/> call.</summary>
+    public string? LastSaveFileName { get; private set; }
+
+    public string? SaveIconFile(string defaultFileName)
     {
         SaveIconCalls++;
+        LastSaveFileName = defaultFileName;
         return SaveIconResult;
     }
 

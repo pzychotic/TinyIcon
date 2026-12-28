@@ -9,7 +9,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=False}"
         SnapsToDevicePixels="True" UseLayoutRounding="True"
-        Title="TinyIcon" Height="600" Width="900">
+        Title="{Binding WindowTitle, FallbackValue='TinyIcon'}" Height="600" Width="900">
 
     <!-- The gestures shown via InputGestureText in the menu below. -->
     <Window.InputBindings>

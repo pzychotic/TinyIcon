@@ -1000,6 +1000,135 @@ public class MainViewModelTests
         Assert.That(vm.AddSubImagesCommand.CanExecute(null), Is.False);
     }
 
+    // --- Window title -------------------------------------------------------
+
+    [Test]
+    public void WindowTitle_WithoutAnIcon_IsTheAppName()
+    {
+        Assert.That(Create(new FakeDialogService()).WindowTitle, Is.EqualTo("TinyIcon"));
+    }
+
+    [Test]
+    public void WindowTitle_FollowsNewOpenAndSave()
+    {
+        WithTempDirectory(directory =>
+        {
+            var dialogs = new FakeDialogService
+            {
+                NewIconResult = [(16, 32)],
+                OpenIconResult = WriteIcon(directory, "opened.ico"),
+                SaveIconResult = Path.Combine(directory, "saved.ico"),
+            };
+            var vm = Create(dialogs);
+            var changes = 0;
+            vm.PropertyChanged += (_, e) => changes += e.PropertyName == nameof(vm.WindowTitle) ? 1 : 0;
+
+            vm.OpenIconCommand.Execute(null);
+            Assert.That(vm.WindowTitle, Is.EqualTo("TinyIcon - opened.ico"));
+
+            vm.SaveIconCommand.Execute(null);
+            Assert.That(vm.WindowTitle, Is.EqualTo("TinyIcon - saved.ico"));
+
+            vm.NewIconCommand.Execute(null);
+            Assert.That(vm.WindowTitle, Is.EqualTo("TinyIcon - <unnamed>"));
+
+            Assert.That(changes, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public void WindowTitle_WhenNewOpenOrSaveIsCanceledOrFails_StaysTheSame()
+    {
+        WithTempDirectory(directory =>
+        {
+            var dialogs = new FakeDialogService();
+            var vm = Create(dialogs);
+            vm.LoadIcon(WriteIcon(directory, "app.ico"));
+
+            vm.NewIconCommand.Execute(null);
+            vm.OpenIconCommand.Execute(null);
+            vm.SaveIconCommand.Execute(null);
+            Assert.That(vm.WindowTitle, Is.EqualTo("TinyIcon - app.ico"));
+
+            dialogs.OpenIconResult = Path.Combine(directory, "missing.ico");
+            dialogs.SaveIconResult = Path.Combine(directory, "missing", "saved.ico");
+            vm.OpenIconCommand.Execute(null);
+            vm.SaveIconCommand.Execute(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(dialogs.Errors, Has.Count.EqualTo(2));
+                Assert.That(vm.WindowTitle, Is.EqualTo("TinyIcon - app.ico"));
+            });
+        });
+    }
+
+    [Test]
+    public void WindowTitle_WhenEverySubImageIsDeleted_KeepsTheFilename()
+    {
+        WithTempDirectory(directory =>
+        {
+            var vm = Create(new FakeDialogService());
+            vm.LoadIcon(WriteIcon(directory, "app.ico"));
+
+            vm.DeleteSubImageCommand.Execute(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.SubImages, Is.Empty);
+                Assert.That(vm.WindowTitle, Is.EqualTo("TinyIcon - app.ico"));
+            });
+        });
+    }
+
+    [Test]
+    public void SaveIcon_SuggestsTheCurrentFilename()
+    {
+        WithTempDirectory(directory =>
+        {
+            var dialogs = new FakeDialogService();
+            var vm = Create(dialogs);
+            vm.LoadIcon(WriteIcon(directory, "app.ico"));
+
+            vm.SaveIconCommand.Execute(null);
+
+            Assert.That(dialogs.LastSaveFileName, Is.EqualTo("app.ico"));
+        });
+    }
+
+    [Test]
+    public void SaveIcon_ForANewIcon_SuggestsTheDefaultFilename()
+    {
+        var dialogs = new FakeDialogService { NewIconResult = [(16, 32)] };
+        var vm = Create(dialogs);
+        vm.NewIconCommand.Execute(null);
+        vm.SubImages[0].Bitmap = BitmapTestHelpers.SolidColor(16, 16, 10, 20, 30, 255);
+
+        vm.SaveIconCommand.Execute(null);
+
+        Assert.That(dialogs.LastSaveFileName, Is.EqualTo("icon.ico"));
+    }
+
+    private static string WriteIcon(string directory, string name)
+    {
+        var path = Path.Combine(directory, name);
+        IconFileWriter.Write(path, [new IconImage(BitmapTestHelpers.SolidColor(16, 16, 10, 20, 30, 255), 32, IconImageFormat.Bmp)]);
+        return path;
+    }
+
+    private static void WithTempDirectory(Action<string> test)
+    {
+        var directory = Directory.CreateTempSubdirectory("TinyIconTests").FullName;
+        try
+        {
+            test(directory);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     // --- Zoom ---------------------------------------------------------------
 
     [Test]
