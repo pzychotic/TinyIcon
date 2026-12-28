@@ -224,6 +224,8 @@ public class MainViewModelTests
             {
                 Assert.That(reader.ReadUInt16(), Is.EqualTo(1), "only the filled slot is written");
                 Assert.That(dialogs.Errors, Is.Empty);
+                Assert.That(dialogs.Confirmations, Has.Count.EqualTo(1));
+                Assert.That(dialogs.Confirmations[0], Does.Contain("32×32 · 32-bit").And.Not.Contain("16×16"));
             });
         }
         finally
@@ -231,6 +233,33 @@ public class MainViewModelTests
             if (File.Exists(path))
                 File.Delete(path);
         }
+    }
+
+    [Test]
+    public void SaveIcon_WhenSavingWithoutEmptySlotsIsDeclined_DoesNotAskForAPath()
+    {
+        var dialogs = new FakeDialogService { NewIconResult = [(16, 32), (32, 32)], ConfirmResult = false };
+        var vm = Create(dialogs);
+        vm.NewIconCommand.Execute(null);
+        vm.SubImages[0].Bitmap = BitmapTestHelpers.SolidColor(16, 16, 1, 2, 3, 255);
+
+        vm.SaveIconCommand.Execute(null);
+
+        Assert.That(dialogs.SaveIconCalls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void SaveIcon_WithEverySlotFilled_AsksNothing()
+    {
+        var (vm, dialogs) = CreateWithImages((16, 32), (32, 32));
+
+        vm.SaveIconCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialogs.Confirmations, Is.Empty);
+            Assert.That(dialogs.SaveIconCalls, Is.EqualTo(1));
+        });
     }
 
     [Test]
@@ -461,7 +490,7 @@ public class MainViewModelTests
 
         try
         {
-            vm.DropCommand.Execute([path]);
+            vm.DropCommand.Execute(new FileDrop([path]));
 
             Assert.That(vm.SubImages.Select(s => s.Width), Is.EqualTo([16, 32]));
         }
@@ -481,7 +510,7 @@ public class MainViewModelTests
 
         try
         {
-            vm.DropCommand.Execute([path]);
+            vm.DropCommand.Execute(new FileDrop([path]));
 
             Assert.Multiple(() =>
             {
@@ -505,7 +534,7 @@ public class MainViewModelTests
 
         try
         {
-            vm.DropCommand.Execute([path]);
+            vm.DropCommand.Execute(new FileDrop([path]));
 
             Assert.Multiple(() =>
             {
@@ -527,13 +556,173 @@ public class MainViewModelTests
         vm.NewIconCommand.Execute(null);
 
         vm.DropCommand.Execute(null);
-        vm.DropCommand.Execute(Array.Empty<string>());
+        vm.DropCommand.Execute(new FileDrop([]));
 
         Assert.Multiple(() =>
         {
             Assert.That(vm.SubImages[0].HasImage, Is.False);
             Assert.That(dialogs.Errors, Is.Empty);
         });
+    }
+
+    [Test]
+    public void Drop_WithAnImageFileOnASubImage_ImportsItIntoThatOneOnly()
+    {
+        string path = BitmapTestHelpers.WriteTempPng(32, 32);
+        var dialogs = new FakeDialogService { NewIconResult = [(16, 32), (32, 32)] };
+        var vm = Create(dialogs);
+        vm.NewIconCommand.Execute(null);
+
+        try
+        {
+            vm.DropCommand.Execute(new FileDrop([path], vm.SubImages[1]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.SubImages.Select(s => s.HasImage), Is.EqualTo([false, true]));
+                Assert.That(vm.SelectedSubImage, Is.SameAs(vm.SubImages[1]));
+                Assert.That(dialogs.Confirmations, Is.Empty);
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void Drop_WithAnIconFileOnASubImage_OpensIt()
+    {
+        string path = WriteTempIcon();
+        var vm = CreateWithSlots(48);
+
+        try
+        {
+            vm.DropCommand.Execute(new FileDrop([path], vm.SubImages[0]));
+
+            Assert.That(vm.SubImages.Select(s => s.Width), Is.EqualTo([16, 32]));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // --- Import into Sub-Image ---------------------------------------------
+
+    /// <summary>Imports a solid (10, 20, 30) image of the given size into <paramref name="item"/>, or the selected slot when null.</summary>
+    private static void ImportIntoSubImage(
+        MainViewModel vm, FakeDialogService dialogs, int imageSize, SubImageViewModel? item)
+    {
+        dialogs.OpenImageResult = BitmapTestHelpers.WriteTempPng(imageSize, imageSize);
+        try
+        {
+            vm.ImportIntoSubImageCommand.Execute(item);
+        }
+        finally
+        {
+            File.Delete(dialogs.OpenImageResult);
+        }
+    }
+
+    [Test]
+    public void ImportIntoSubImage_WithItem_FillsAndSelectsOnlyThatOne()
+    {
+        // Two depths of the same size: only the chosen one may change.
+        var (vm, dialogs) = CreateWithImages((32, 24), (32, 32));
+        var untouched = vm.SubImages[0].Bitmap;
+        vm.SubImages[1].Bitmap = BitmapTestHelpers.SolidColor(32, 32, 0, 0, 0, 255);
+
+        ImportIntoSubImage(vm, dialogs, imageSize: 32, vm.SubImages[1]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.SubImages[0].Bitmap, Is.SameAs(untouched));
+            Assert.That(BitmapTestHelpers.PixelAt(vm.SubImages[1].Bitmap!, 0, 0), Is.EqualTo((10, 20, 30, 255)));
+            Assert.That(vm.SelectedSubImage, Is.SameAs(vm.SubImages[1]));
+            Assert.That(dialogs.LastImageTarget, Is.EqualTo("32×32 · 32-bit"));
+            Assert.That(dialogs.Confirmations, Is.Empty, "the size matches");
+        });
+    }
+
+    [Test]
+    public void ImportIntoSubImage_WithoutItem_FillsTheSelectedOneAndEnablesSaving()
+    {
+        var dialogs = new FakeDialogService { NewIconResult = [(16, 32), (32, 32)] };
+        var vm = Create(dialogs);
+        vm.NewIconCommand.Execute(null);
+        vm.SelectedSubImage = vm.SubImages[1];
+
+        ImportIntoSubImage(vm, dialogs, imageSize: 32, item: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.SubImages.Select(s => s.HasImage), Is.EqualTo([false, true]));
+            Assert.That(vm.SaveIconCommand.CanExecute(null), Is.True);
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ImportIntoSubImage_WhenTheSizeDiffers_ScalesOnlyIfConfirmed(bool confirmed)
+    {
+        var (vm, dialogs) = CreateWithImages((32, 32));
+        var before = vm.SubImages[0].Bitmap;
+        dialogs.ConfirmResult = confirmed;
+
+        ImportIntoSubImage(vm, dialogs, imageSize: 40, vm.SubImages[0]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialogs.Confirmations, Has.Count.EqualTo(1));
+            Assert.That(dialogs.Confirmations[0], Does.Contain("40×40").And.Contain("32×32"));
+            Assert.That(vm.SubImages[0].Bitmap, confirmed ? Is.Not.SameAs(before) : Is.SameAs(before));
+            Assert.That(vm.SubImages[0].Bitmap!.PixelWidth, Is.EqualTo(32));
+        });
+    }
+
+    [Test]
+    public void ImportIntoSubImage_WithAnIconFile_ReportsAnErrorAndKeepsTheImage()
+    {
+        var (vm, dialogs) = CreateWithImages((32, 32));
+        var before = vm.SubImages[0].Bitmap;
+        dialogs.OpenImageResult = "some.ICO";
+
+        vm.ImportIntoSubImageCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialogs.Errors, Has.Count.EqualTo(1));
+            Assert.That(dialogs.Errors[0], Does.Contain("icon file"));
+            Assert.That(vm.SubImages[0].Bitmap, Is.SameAs(before));
+        });
+    }
+
+    [Test]
+    public void ImportIntoSubImage_WhenLoadFails_ReportsAnErrorAndKeepsTheImage()
+    {
+        var (vm, dialogs) = CreateWithImages((32, 32));
+        var before = vm.SubImages[0].Bitmap;
+        dialogs.OpenImageResult = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.png");
+
+        vm.ImportIntoSubImageCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialogs.Errors, Has.Count.EqualTo(1));
+            Assert.That(vm.SubImages[0].Bitmap, Is.SameAs(before));
+        });
+    }
+
+    [Test]
+    public void ImportIntoSubImage_CanExecuteWithoutItem_FollowsTheSelection()
+    {
+        var vm = CreateWithSlots(16);
+        Assert.That(vm.ImportIntoSubImageCommand.CanExecute(null), Is.True);
+
+        vm.SelectedSubImage = null;
+
+        Assert.That(vm.ImportIntoSubImageCommand.CanExecute(null), Is.False);
     }
 
     // --- Delete Sub-Image --------------------------------------------------

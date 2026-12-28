@@ -12,14 +12,20 @@ public interface IDialogService
     /// </summary>
     IReadOnlyList<(int Size, int Bpp)>? ShowAddSubImagesDialog(IReadOnlyCollection<(int Size, int Bpp)> existing);
 
-    /// <summary>Shows an open-file dialog for images; returns the selected path, or null if canceled.</summary>
-    string? OpenImageFile();
+    /// <summary>
+    /// Shows an open-file dialog for images; returns the selected path, or null if canceled. The title names
+    /// <paramref name="target"/> when the image is meant for a single sub-image.
+    /// </summary>
+    string? OpenImageFile(string? target = null);
 
     /// <summary>Shows an open-file dialog for an .ico file; returns the selected path, or null if canceled.</summary>
     string? OpenIconFile();
 
     /// <summary>Shows a save-file dialog for an .ico file; returns the selected path, or null if canceled.</summary>
     string? SaveIconFile();
+
+    /// <summary>Asks the user a yes/no question; returns true for yes.</summary>
+    bool Confirm(string message);
 
     /// <summary>Shows an error message to the user.</summary>
     void ShowError(string message);

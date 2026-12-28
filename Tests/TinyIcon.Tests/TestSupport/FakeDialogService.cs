@@ -36,9 +36,22 @@ internal sealed class FakeDialogService : IDialogService
         return AddSubImagesResult;
     }
 
-    public string? OpenImageFile()
+    /// <summary>The target passed to the last <see cref="OpenImageFile"/> call.</summary>
+    public string? LastImageTarget { get; private set; }
+
+    public bool ConfirmResult { get; set; } = true;
+    public List<string> Confirmations { get; } = [];
+
+    public bool Confirm(string message)
+    {
+        Confirmations.Add(message);
+        return ConfirmResult;
+    }
+
+    public string? OpenImageFile(string? target = null)
     {
         OpenImageCalls++;
+        LastImageTarget = target;
         return OpenImageResult;
     }
 

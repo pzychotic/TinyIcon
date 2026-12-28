@@ -16,6 +16,8 @@
         <KeyBinding Modifiers="Control" Key="N" Command="{Binding NewIconCommand}" />
         <KeyBinding Modifiers="Control" Key="O" Command="{Binding OpenIconCommand}" />
         <KeyBinding Modifiers="Control" Key="I" Command="{Binding ImportImageCommand}" />
+        <!-- No parameter: imports into the selected sub-image. -->
+        <KeyBinding Modifiers="Control+Shift" Key="I" Command="{Binding ImportIntoSubImageCommand}" />
         <KeyBinding Modifiers="Control" Key="S" Command="{Binding SaveIconCommand}" />
         <KeyBinding Modifiers="Control" Key="Add" Command="{Binding ZoomInCommand}" />
         <KeyBinding Modifiers="Control" Key="OemPlus" Command="{Binding ZoomInCommand}" />
@@ -52,7 +54,8 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- Dropping a file anywhere in the window: an .ico is opened, any other image is imported. -->
+        <!-- Dropping a file anywhere in the window: an .ico is opened, any other image is imported into every
+             sub-image. The previews below are drop targets of their own. -->
         <b:Interaction.Behaviors>
             <beh:DropBehavior Command="{Binding DropCommand}" />
         </b:Interaction.Behaviors>
@@ -86,6 +89,7 @@
 
             <MenuItem Header="_Edit">
                 <MenuItem Header="_Add Sub-Images…" Command="{Binding AddSubImagesCommand}" InputGestureText="Ins" />
+                <MenuItem Header="_Import into Sub-Image…" Command="{Binding ImportIntoSubImageCommand}" InputGestureText="Ctrl+Shift+I" />
                 <MenuItem Header="_Delete Sub-Image" Command="{Binding DeleteSubImageCommand}" InputGestureText="Del" />
             </MenuItem>
 
@@ -173,6 +177,8 @@
                 </ListBox.ContextMenu>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
+                        <!-- The preview's own border pads instead, so nearly the whole item is its drop target. -->
+                        <Setter Property="Padding" Value="0" />
                         <!-- A ContextMenu lives outside the visual tree, so it reaches the main view model
                              through its PlacementTarget's Tag. -->
                         <Setter Property="Tag"
@@ -183,6 +189,9 @@
                                     <MenuItem Header="_Add Sub-Images…" InputGestureText="Ins"
                                               Command="{Binding PlacementTarget.Tag.AddSubImagesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                     <Separator />
+                                    <MenuItem Header="_Import into Sub-Image…" InputGestureText="Ctrl+Shift+I"
+                                              Command="{Binding PlacementTarget.Tag.ImportIntoSubImageCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              CommandParameter="{Binding}" />
                                     <MenuItem Header="_Delete" InputGestureText="Del"
                                               Command="{Binding PlacementTarget.Tag.DeleteSubImageCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                               CommandParameter="{Binding}" />
@@ -193,15 +202,33 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Margin="4,6">
-                            <Border HorizontalAlignment="Center" BorderBrush="#FF888888" BorderThickness="1"
-                                    Background="{StaticResource Checkerboard}"
-                                    Width="{Binding Width}" Height="{Binding Height}">
-                                <Image Source="{Binding Bitmap}" Stretch="None"
-                                       RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                            </Border>
-                            <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                        </StackPanel>
+                        <Border Padding="8,7">
+                            <b:Interaction.Behaviors>
+                                <!-- An image dropped on a preview is imported into that sub-image only. -->
+                                <beh:DropBehavior Target="{Binding}"
+                                                  Command="{Binding DataContext.DropCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                            </b:Interaction.Behaviors>
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <!-- Transparent rather than unset, so the padding accepts drops too. -->
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Style.Triggers>
+                                        <Trigger Property="beh:DropBehavior.IsDropTarget" Value="True">
+                                            <Setter Property="Background" Value="#FF9CCBF2" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <Border HorizontalAlignment="Center" BorderBrush="#FF888888" BorderThickness="1"
+                                        Background="{StaticResource Checkerboard}"
+                                        Width="{Binding Width}" Height="{Binding Height}">
+                                    <Image Source="{Binding Bitmap}" Stretch="None"
+                                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                </Border>
+                                <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
