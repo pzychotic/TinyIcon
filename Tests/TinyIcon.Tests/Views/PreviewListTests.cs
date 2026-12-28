@@ -1,14 +1,17 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Xaml.Behaviors;
+using TinyIcon.Behaviors;
 using TinyIcon.Models;
 using TinyIcon.Services;
 using TinyIcon.ViewModels;
 
 namespace TinyIcon.Tests.Views;
 
-/// <summary>Renders the real main window's preview list off-screen and checks what ends up visible.</summary>
+/// <summary>Lays out the real main window's preview list off-screen and checks what is visible and where drops go.</summary>
 [TestFixture]
 public class PreviewListTests
 {
@@ -24,12 +27,77 @@ public class PreviewListTests
         Assert.That(MissingRowsAndColumns(rendered, size), Is.Empty);
     }
 
+    [Test]
+    public void Items_LeaveNoGapWhereADropWouldReplaceEverySubImage([Values(1.0, 1.25, 1.5, 2.0)] double dpiScale)
+    {
+        var content = LayOutWindowContent(dpiScale, new(16, 16, 32), new(32, 32, 32), new(48, 48, 32));
+        var items = Descendants<ListBoxItem>(content).ToList();
+        Assert.That(items, Has.Count.EqualTo(3));
+
+        var bounds = items
+            .Select(item => item.TransformToAncestor(content).TransformBounds(new Rect(item.RenderSize)))
+            .Aggregate(Rect.Union);
+
+        // One line down through all items and one across them, sampled at the center of each device pixel.
+        double pixel = 1 / dpiScale;
+        var gaps = new List<Point>();
+        for (double y = bounds.Top + pixel / 2; y < bounds.Bottom; y += pixel)
+            AddIfGap(new Point(bounds.Left + bounds.Width / 2, y));
+        for (double x = bounds.Left + pixel / 2; x < bounds.Right; x += pixel)
+            AddIfGap(new Point(x, bounds.Top + bounds.Height / 2));
+
+        Assert.That(gaps, Is.Empty);
+
+        void AddIfGap(Point point)
+        {
+            if (DropTargetAt(content, point) is not SubImageViewModel)
+                gaps.Add(point);
+        }
+    }
+
+    /// <summary>The target of the innermost drop behavior at a point; null means the drop concerns the whole window.</summary>
+    private static object? DropTargetAt(Visual root, Point point)
+    {
+        for (var hit = VisualTreeHelper.HitTest(root, point)?.VisualHit; hit != null; hit = VisualTreeHelper.GetParent(hit))
+        {
+            if (Interaction.GetBehaviors(hit).OfType<DropBehavior>().FirstOrDefault() is { } behavior)
+                return behavior.Target;
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+                yield return match;
+            foreach (var descendant in Descendants<T>(child))
+                yield return descendant;
+        }
+    }
+
     private static BitmapSource RenderWindowContent(BitmapSource bitmap, double dpiScale)
+    {
+        var content = LayOutWindowContent(
+            dpiScale, new SubImageViewModel(bitmap.PixelWidth, bitmap.PixelHeight, 32) { Bitmap = bitmap });
+
+        var target = new RenderTargetBitmap(
+            (int)(content.ActualWidth * dpiScale), (int)(content.ActualHeight * dpiScale),
+            96 * dpiScale, 96 * dpiScale, PixelFormats.Pbgra32);
+        target.Render(content);
+        return target;
+    }
+
+    private static FrameworkElement LayOutWindowContent(double dpiScale, params SubImageViewModel[] subImages)
     {
         var window = new MainWindow(new NullSettingsService(), new AppSettings());
         var viewModel = (MainViewModel)window.DataContext;
-        // Left unselected, so the detail view stays empty and only the list shows the bitmap.
-        viewModel.SubImages.Add(new SubImageViewModel(bitmap.PixelWidth, bitmap.PixelHeight, 32) { Bitmap = bitmap });
+        // Left unselected, so the detail view stays empty and only the list shows the bitmaps.
+        foreach (var subImage in subImages)
+            viewModel.SubImages.Add(subImage);
 
         // Laid out detached from the window, which would need to be shown and then use the monitor's DPI.
         var content = (FrameworkElement)window.Content;
@@ -37,7 +105,6 @@ public class PreviewListTests
         content.DataContext = viewModel;
         content.UseLayoutRounding = window.UseLayoutRounding;
         content.SnapsToDevicePixels = window.SnapsToDevicePixels;
-        VisualTreeHelper.SetRootDpi(content, new DpiScale(dpiScale, dpiScale));
 
         var size = new Size(900, 600);
         content.Measure(size);
@@ -46,11 +113,15 @@ public class PreviewListTests
         content.Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
         content.UpdateLayout();
 
-        var target = new RenderTargetBitmap(
-            (int)(size.Width * dpiScale), (int)(size.Height * dpiScale),
-            96 * dpiScale, 96 * dpiScale, PixelFormats.Pbgra32);
-        target.Render(content);
-        return target;
+        // Only reaches visuals that already exist; those created later would round their layout to the process's DPI.
+        VisualTreeHelper.SetRootDpi(content, new DpiScale(dpiScale, dpiScale));
+        foreach (var element in Descendants<UIElement>(content).Prepend(content))
+        {
+            element.InvalidateMeasure();
+            element.InvalidateArrange();
+        }
+        content.UpdateLayout();
+        return content;
     }
 
     /// <summary>An opaque bitmap whose red and green channels encode each pixel's own column and row.</summary>
