@@ -221,9 +221,9 @@
                             </Border.Style>
                             <StackPanel>
                                 <Border HorizontalAlignment="Center" BorderBrush="#FF888888" BorderThickness="1"
-                                        Background="{StaticResource Checkerboard}"
-                                        Width="{Binding Width}" Height="{Binding Height}">
+                                        Background="{StaticResource Checkerboard}">
                                     <Image Source="{Binding Bitmap}" Stretch="None"
+                                           Width="{Binding Width}" Height="{Binding Height}"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor" />
                                 </Border>
                                 <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Margin="0,4,0,0" />
