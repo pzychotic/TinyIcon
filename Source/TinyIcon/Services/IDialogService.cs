@@ -21,8 +21,11 @@ public interface IDialogService
     /// <summary>Shows an open-file dialog for an .ico file; returns the selected path, or null if canceled.</summary>
     string? OpenIconFile();
 
-    /// <summary>Shows a save-file dialog for an .ico file; returns the selected path, or null if canceled.</summary>
-    string? SaveIconFile();
+    /// <summary>
+    /// Shows a save-file dialog for an .ico file, suggesting <paramref name="defaultFileName"/>; returns the
+    /// selected path, or null if canceled.
+    /// </summary>
+    string? SaveIconFile(string defaultFileName);
 
     /// <summary>Asks the user a yes/no question; returns true for yes.</summary>
     bool Confirm(string message);

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Media.Imaging;
 using TinyIcon.Models;
 using TinyIcon.Services;
@@ -10,6 +11,9 @@ namespace TinyIcon.ViewModels;
 /// <summary>Root view model: owns the sub-image list, the selection, the zoom level and the file commands.</summary>
 public partial class MainViewModel : ObservableObject
 {
+    /// <summary>Stands in for the filename of a new icon; the brackets are invalid in a real one.</summary>
+    private const string UnnamedIcon = "<unnamed>";
+
     private readonly IDialogService _dialogs;
 
     public MainViewModel(IDialogService dialogs)
@@ -24,6 +28,16 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(DeleteSubImageCommand))]
     [NotifyCanExecuteChangedFor(nameof(ImportIntoSubImageCommand))]
     public partial SubImageViewModel? SelectedSubImage { get; set; }
+
+    /// <summary>
+    /// Name of the last file opened or saved, without its path; <see cref="UnnamedIcon"/> for a new icon that
+    /// was not saved yet, and empty until there is an icon.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    public partial string Filename { get; private set; } = "";
+
+    public string WindowTitle => Filename.Length > 0 ? $"TinyIcon - {Filename}" : "TinyIcon";
 
     [ObservableProperty]
     public partial double ZoomLevel { get; set; }
@@ -43,6 +57,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var (size, bpp) in specs)
             SubImages.Add(new SubImageViewModel(size, size, bpp));
 
+        Filename = UnnamedIcon;
         SelectedSubImage = SubImages.FirstOrDefault();
         ImportImageCommand.NotifyCanExecuteChanged();
         AddSubImagesCommand.NotifyCanExecuteChanged();
@@ -155,6 +170,7 @@ public partial class MainViewModel : ObservableObject
             });
         }
 
+        Filename = Path.GetFileName(path);
         SelectedSubImage = SubImages.FirstOrDefault();
         ImportImageCommand.NotifyCanExecuteChanged();
         AddSubImagesCommand.NotifyCanExecuteChanged();
@@ -215,7 +231,7 @@ public partial class MainViewModel : ObservableObject
             !_dialogs.Confirm($"These sub-images are empty:\n\n{string.Join("\n", empty)}\n\nSave the icon without them?"))
             return;
 
-        var path = _dialogs.SaveIconFile();
+        var path = _dialogs.SaveIconFile(Filename == UnnamedIcon ? "icon.ico" : Filename);
         if (path is null)
             return;
 
@@ -229,7 +245,10 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _dialogs.ShowError($"Could not save icon:\n{ex.Message}");
+            return;
         }
+
+        Filename = Path.GetFileName(path);
     }
 
     /// <summary>

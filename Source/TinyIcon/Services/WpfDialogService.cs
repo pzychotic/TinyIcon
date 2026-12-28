@@ -80,7 +80,7 @@ public sealed class WpfDialogService(Window owner, AppSettings settings) : IDial
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
 
-    public string? SaveIconFile()
+    public string? SaveIconFile(string defaultFileName)
     {
         var dialog = new SaveFileDialog
         {
@@ -88,7 +88,7 @@ public sealed class WpfDialogService(Window owner, AppSettings settings) : IDial
             Filter = "Icon files|*.ico",
             DefaultExt = ".ico",
             AddExtension = true,
-            FileName = "icon.ico",
+            FileName = defaultFileName,
         };
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
