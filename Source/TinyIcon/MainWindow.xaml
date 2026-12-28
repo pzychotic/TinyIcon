@@ -177,7 +177,7 @@
                 </ListBox.ContextMenu>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
-                        <!-- The preview's own border pads instead, so nearly the whole item is its drop target. -->
+                        <!-- The preview's own border pads instead, so the whole item is its drop target. -->
                         <Setter Property="Padding" Value="0" />
                         <!-- A ContextMenu lives outside the visual tree, so it reaches the main view model
                              through its PlacementTarget's Tag. -->
@@ -202,7 +202,10 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Border Padding="8,7">
+                        <!-- The negative margin covers the item's 1px selection outline. Otherwise the outlines of two
+                             neighbors form a gap where a drop would go to the window and replace every sub-image. It is 2
+                             because the outline and a margin of 1 round differently at scalings like 150%. -->
+                        <Border Margin="-2" Padding="10,9">
                             <b:Interaction.Behaviors>
                                 <!-- An image dropped on a preview is imported into that sub-image only. -->
                                 <beh:DropBehavior Target="{Binding}"
