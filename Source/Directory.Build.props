@@ -1,0 +1,9 @@
+<Project>
+
+  <!-- Stamped into every DLL as AssemblyMetadata("RepositoryUrl"). -->
+  <PropertyGroup>
+    <RepositoryUrl>https://github.com/pzychotic/TinyIcon</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+</Project>
