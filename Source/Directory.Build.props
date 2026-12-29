@@ -16,4 +16,10 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
+  <!-- On GitHub Actions, map the runner's source paths to /_/ in the binaries and PDBs, so release builds are
+       reproducible. Not set locally: the debugger needs the real paths to find the sources. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
 </Project>
