@@ -11,4 +11,9 @@
     <RollForward>Major</RollForward>
   </PropertyGroup>
 
+  <!-- Keep the debug info inside the DLLs instead of separate .pdb files. -->
+  <PropertyGroup>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
 </Project>
