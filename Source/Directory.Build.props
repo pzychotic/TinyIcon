@@ -6,4 +6,9 @@
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
+  <!-- Let the app start on a newer major .NET runtime when .NET 10 itself is not installed. -->
+  <PropertyGroup>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
 </Project>
