@@ -20,7 +20,9 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 10.0.x
+        dotnet-version: |
+          10.0.x
+          11.0.x
 
     - name: Restore dependencies
       run: dotnet restore
@@ -30,3 +32,10 @@ jobs:
 
     - name: Test
       run: dotnet test --no-build --configuration Release --verbosity normal
+
+    # The app may run on a newer major .NET (see RollForward in Source/Directory.Build.props), so run the
+    # same build on .NET 11 too.
+    - name: Test on .NET 11
+      run: dotnet test --no-build --configuration Release --verbosity normal
+      env:
+        DOTNET_ROLL_FORWARD: LatestMajor
