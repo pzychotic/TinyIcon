@@ -1,0 +1,25 @@
+<Project>
+
+  <!-- Stamped into every DLL as AssemblyMetadata("RepositoryUrl"). -->
+  <PropertyGroup>
+    <RepositoryUrl>https://github.com/pzychotic/TinyIcon</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <!-- Let the app start on a newer major .NET runtime when .NET 10 itself is not installed. -->
+  <PropertyGroup>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <!-- Keep the debug info inside the DLLs instead of separate .pdb files. -->
+  <PropertyGroup>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- On GitHub Actions, map the runner's source paths to /_/ in the binaries and PDBs, so release builds are
+       reproducible. Not set locally: the debugger needs the real paths to find the sources. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>
