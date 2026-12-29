@@ -7,17 +7,29 @@ title: Changelog
 
 All notable changes to TinyIcon are documented in this file.
 
-## Unreleased
+## v1.2.0 - 2026-12-29
 
 ### User-Visible Changes
 
 - Added command to import an image into a single sub-image
 - Added a prompt before saving an icon with empty sub-images
 - Added the filename to the window title
+- Added support for running on .NET 11 when .NET 10 is not installed
 - Changed dropping an image on a preview to import it into that sub-image only
 - Changed the Save dialog to suggest the current filename
 - Changed importing to keep the exact pixels of images that already have the size of a sub-image
 - Fixed previews in the sub-image list cutting off the edges of the image
+
+### Internal Changes
+
+- Added the repository URL to the assembly metadata
+- Added running the tests on .NET 11 in CI
+- Changed debug info to be embedded in the DLL instead of a separate `.pdb` file
+- Changed GitHub Actions builds to be reproducible
+
+### Dependency Updates
+
+- Bumped Microsoft.NET.Test.Sdk from 18.12.0 to 18.13.0
 
 ## v1.1.1 - 2026-12-05
 
